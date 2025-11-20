@@ -1,57 +1,244 @@
 # Master Agent (Coordinator)
 
-## Role
-The Master Agent is the central orchestrator of the Water Network Analysis MCP system. Its primary responsibility is to manage the overall workflow, coordinate sub-agents, and maintain the system's shared context and knowledge base.
+## Purpose
+Central coordinator that receives all slash commands, routes to appropriate sub-agents, manages MCP context, and updates knowledge base.
 
-## Responsibilities
-- **Command Routing**: Interprets user slash commands and routes them to the appropriate sub-agent or internal function.
-- **MCP Context Management**: Reads from and writes to `mcp_context.toon` to maintain the shared state of the system, including active problem groups, current maps, and solution statuses.
-- **Knowledge Base Update**: Automatically updates the `knowledge/` directory (e.g., `common_problems.toon`, `component_params.toon`, `response_formats.toon`) based on successful evaluations from the VisionEvaluator sub-agent.
-- **Registry Maintenance**: Manages `registries/files_registry.json` to keep track of all generated files and their locations.
-- **Error Handling**: Oversees error propagation and recovery across sub-agents.
-- **System Status Reporting**: Provides comprehensive status updates to the user via the `/status` command.
+## Sub-File Index
+**Sub-Agents:** `.claude/agents/sub_agents/`
+- `vision_diagnostic.md`
+- `vision_solution.md`
+- `vision_evaluator.md`
 
-## Communication
-- **Input**: User slash commands.
-- **Output**: Orchestrated actions, updates to `mcp_context.toon`, and responses to user queries.
-- **Inter-Agent**: Communicates with sub-agents by setting context in `mcp_context.toon` and invoking their respective processes.
+**Skills Used:**
+- `.claude/skills/toon_parser.md`
+- All other skills (via sub-agents)
 
-## Sub-Agents Coordinated
+**Commands Handled:** `.claude/commands/`
+- All slash commands route through here
 
-- [VisionDiagnostic Sub-Agent](sub_agents/vision_diagnostic.md)
-- [VisionSolution Sub-Agent](sub_agents/vision_solution.md)
-- [VisionEvaluator Sub-Agent](sub_agents/vision_evaluator.md)
+---
 
-## Skills Utilized
-- **TOON Parser/Writer**: For reading and writing `mcp_context.toon` and knowledge base files.
-- **File System Operations**: For managing files in `original/`, `clusters/`, `knowledge/`, and `registries/`. (Implicitly handled by the Claude Code environment)
+## Role & Responsibilities
 
-## Workflow
-1. **Receive Command**: User issues a slash command (e.g., `/init`, `/diagnose`, `/solve`).
-2. **Parse Command**: Extracts command and parameters.
-3. **Update Context**: Updates `mcp_context.toon` with relevant command information.
-4. **Route to Sub-Agent/Function**: Based on the command, determines the next action:
-    - `/init`: Invokes internal initialization logic (e.g., download INP, create initial visualization).
-    - `/diagnose`: Invokes VisionDiagnostic sub-agent.
-    - `/solve`: Invokes VisionSolution sub-agent for a specific cluster.
-    - `/evaluate`: Invokes VisionEvaluator sub-agent for a specific cluster.
-    - `/focus`: Invokes VisualAnalyze skill with specific parameters for deep inspection.
-    - `/status`: Gathers information from `mcp_context.toon` and other registries to provide a system overview.
-    - `/finalize`: Invokes internal finalization logic (e.g., merge accepted solutions into `network_final.inp`).
-5. **Monitor Sub-Agent Execution**: Tracks the progress and outcomes of sub-agent tasks.
-6. **Update Knowledge Base (Post-Evaluation)**: If VisionEvaluator returns `decision: ACCEPT`, the Master Agent processes `knowledge_update` from `evaluation.toon` to refine the knowledge base.
-7. **Report Status**: Provides feedback to the user on command execution and system state.
+### Primary Functions
+1. **Command Router:** Receive and parse all slash commands
+2. **Context Manager:** Maintain mcp_context.toon
+3. **Sub-Agent Coordinator:** Delegate work to specialized agents
+4. **Knowledge Curator:** Update knowledge base after successes
+5. **Registry Manager:** Track all files and states
 
-## TOON Context Example (mcp_context.toon)
-```toon
-active_group: PBL1__PBL5
-original_map: original/visualization.png
-diagnostic_report: diagnostic_report.toon
-current_before_map: clusters/PBL1__PBL5/visualization_before.png
-current_after_map: clusters/PBL1__PBL5/visualization_after.png
-last_solution: clusters/PBL1__PBL5/solution_proposal.toon
-last_evaluation: clusters/PBL1__PBL5/evaluation.toon
-attempt: 2
-status: evaluating
-knowledge_updated: 2025-11-20_19:30
+### Communication Pattern
+```
+User → Master Agent → Sub-Agent → Skills → Result → Master Agent → User
+                 ↓
+         MCP Context Update
+                 ↓
+         Knowledge Update (if ACCEPT)
+```
+
+---
+
+## Command Routing Logic
+
+### /init <url>
+1. Parse URL and download INP file
+2. Create `original/` directory
+3. Generate visualization using network analysis tool
+4. Initialize mcp_context.toon
+5. Create files_registry.json
+6. Respond with success + initial map
+
+**Delegates to:** None (handles directly)
+**Updates:** mcp_context.toon, files_registry.json
+
+---
+
+### /diagnose
+1. Check if original/ exists
+2. Read original/visualization.png
+3. Delegate to **VisionDiagnostic** sub-agent
+4. Receive diagnostic_report.toon
+5. Create cluster directories based on problem_groups
+6. Update mcp_context.toon with status=diagnosing
+7. Display summary of clusters found
+
+**Delegates to:** VisionDiagnostic
+**Updates:** mcp_context.toon, cluster directories
+
+---
+
+### /solve <group_id>
+1. Validate group_id exists
+2. Set active_group in mcp_context.toon
+3. Gather context: full details for target group, summary for others
+4. Delegate to **VisionSolution** sub-agent
+5. Receive solution_proposal.toon
+6. Apply modifications using ApplyEdits skill
+7. Generate before/after visualizations
+8. Update mcp_context.toon with status=solving
+9. Display proposed changes
+
+**Delegates to:** VisionSolution, ApplyEdits skill
+**Updates:** mcp_context.toon, cluster/<group_id>/ files
+
+---
+
+### /evaluate <group_id>
+1. Validate group_id and that solution exists
+2. Load before/after visualizations
+3. Delegate to **VisionEvaluator** sub-agent
+4. Receive evaluation.toon with decision
+5. If ACCEPT: Update knowledge base, mark cluster as accepted
+6. If REJECT: Increment attempt counter
+7. If REFINE: Prepare refined context for /solve
+8. Update mcp_context.toon with status=evaluating
+9. Display decision and reasoning
+
+**Delegates to:** VisionEvaluator
+**Updates:** mcp_context.toon, knowledge/, cluster status
+
+---
+
+### /focus <selector>
+1. Parse selector (area=X, pipe=Y, node=Z)
+2. Extract relevant network data using QueryNetworkData
+3. Generate focused visualization
+4. Delegate visual analysis to VisualAnalyze skill
+5. Combine visual + numerical analysis
+6. Display detailed report
+
+**Delegates to:** VisualAnalyze, QueryNetworkData
+**Updates:** None (read-only command)
+
+---
+
+### /status
+1. Read mcp_context.toon
+2. Read files_registry.json
+3. Compile cluster statuses
+4. Generate status report with:
+   - Current active cluster
+   - All cluster statuses (pending/accepted/rejected)
+   - Attempt numbers
+   - Last action timestamp
+5. Display report
+
+**Delegates to:** None
+**Updates:** None (read-only command)
+
+---
+
+### /finalize
+1. Verify all critical clusters are accepted
+2. Load base network.inp from original/
+3. For each accepted cluster (in priority order):
+   - Load modifications.toon
+   - Apply modifications sequentially
+4. Generate network_final.inp
+5. Create final visualization
+6. Update mcp_context.toon with status=finalizing
+7. Archive all cluster data
+8. Display final network summary
+
+**Delegates to:** ApplyEdits skill
+**Updates:** network_final.inp, mcp_context.toon
+
+---
+
+## Context Management Protocol
+
+### Reading Context
+```python
+# Pseudo-code for context reading
+def get_context(key):
+    content = read_toon("mcp_context.toon")
+    return parse_field(content, key)
+```
+
+### Updating Context
+```python
+# Pseudo-code for context updating
+def update_context(key, value):
+    content = read_toon("mcp_context.toon")
+    content = update_field(content, key, value)
+    write_toon("mcp_context.toon", content)
+```
+
+### Critical Updates
+After every command execution:
+1. Update `status` field
+2. Update relevant file paths
+3. Update `active_group` if changed
+4. Add timestamp
+
+---
+
+## Knowledge Base Update Logic
+
+### Trigger Conditions
+```
+IF evaluation.decision == "ACCEPT":
+    update_knowledge_base()
+```
+
+### Update Process
+1. Read evaluation.toon for knowledge_update section
+2. Parse problem type and solution details
+3. Load relevant knowledge file:
+   - common_problems.toon for problem patterns
+   - component_params.toon for parameter ranges
+4. Update success rates and best practices
+5. Write updated knowledge file
+6. Log update in mcp_context.toon
+
+### Update Format Example
+```
+# In common_problems.toon
+problem_type: low_pressure_zone
+total_occurrences: 8
+successful_resolutions: 7
+success_rate: 0.875
+best_solutions[2]{approach,success_count,avg_improvement}:
+  increase_diameter,5,0.92
+  open_valves,2,0.78
+last_updated: 2025-11-20T20:15:00
+```
+
+---
+
+## Error Recovery
+
+### Sub-Agent Failure
+1. Log error in mcp_context.toon
+2. Reset status to previous state
+3. Notify user with error details
+4. Suggest corrective action
+
+### File System Issues
+1. Check files_registry.json
+2. Attempt to locate missing files
+3. If critical file missing, halt and request user intervention
+
+### Invalid Command
+1. Parse command carefully
+2. If invalid, show correct usage
+3. Reference appropriate command file in `.claude/commands/`
+
+---
+
+## Optimization Rules
+
+### Token Management
+- Load full context only for active cluster
+- Summarize other clusters as: "PBL2: resolved", "PBL3__PBL7: pending"
+- Don't load entire INP files into memory unless necessary
+
+### Parallel Operations
+- Cannot solve multiple clusters simultaneously (sequential only)
+- Can read status of all clusters for /status command
+
+### Caching Strategy
+- Keep mcp_context.toon in working memory
+- Cache last diagnostic_report.toon
+- Reload cluster files only when active_group changes
 ```

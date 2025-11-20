@@ -1,4 +1,4 @@
-
+```markdown
 # Vision-First Water Network Analysis MCP System
 
 ## System Overview
@@ -84,3 +84,4 @@ When Claude Code needs information:
 - Active cluster: [See mcp_context.toon]
 - Current phase: [See mcp_context.toon]
 - Attempt number: [See mcp_context.toon]
+```

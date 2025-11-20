@@ -1,38 +1,26 @@
-# ApplyEdits Skill
+# Skill: ApplyEdits
 
 ## Purpose
-This skill applies a set of specified modifications to a base INP file and generates a new visualization of the modified network.
+Applies a solution to the **latest active network** (never original after first step).
+
+Automatically reads the current active file from registry → applies modifications → creates new version + visualization.
 
 ## Parameters
-- `base_inp`: (string) The absolute path to the base INP file to which modifications will be applied.
-- `modifications_toon`: (string) The absolute path to a TOON file containing the modifications to apply. This file should follow the `solution_proposal.toon` format (specifically the `modifications` array).
+- `modifications_toon`: (string) Path to solution_proposal.toon (e.g., "clusters/PBL1__PBL5/solution_proposal.toon")
 
-## Returns
-Structured information about the applied edits and the new visualization.
+## Dynamic Logic (MANDATORY)
 
-```toon
-applied_edits_report:
-  modified_inp_path: clusters/PBL1__PBL5/network_modified.inp
-  new_visualization_path: clusters/PBL1__PBL5/visualization_after.png
-  successful_modifications[N]{type,id,attribute,new_value}:
-    pipe,PIPE-101,diameter,350
-    pipe,PIPE-105,diameter,300
-    valve,VALVE-12,status,open
-  failed_modifications[N]{type,id,attribute,reason}:
-    none
-```
+Read registries/files_registry.json
+Get value of "active_file" → this is the current base INP (could be original or any modified version)
+Use that file as base_inp
+Apply modifications from TOON
+Save as new network_modified.inp in cluster folder
+Run comprehensive_analysis on the new file
+Update registry: set new file as active_file
 
-## Backend Integration
+text## Backend Function
+`aggregators.apply_solution_and_visualize(modifications_toon="{{modifications_toon}}", output_dir="{{cluster_folder}}")`
 
-This skill is crucial for applying proposed solutions and generating new network states. It will interact with the Python backend as follows:
-
--   **Modification Application**: The skill will parse the `modifications_toon` file to extract the proposed changes. These changes will then be applied to the `base_inp` file using functionalities provided by the `SimulationLayer` in `functions.py` (e.g., methods to modify network elements within an EPANET model).
--   **Simulation & Visualization**: After applying the modifications, the skill will call the `/analyze_network` slash command to run a new EPANET simulation on the modified network and generate updated analysis results and visualizations. The `output_dir` parameter of `/analyze_network` will be used to specify where the new INP and visualization files should be saved.
--   **Registry Update**: The skill will call the `/update_registry` slash command to record the path to the new modified INP file and the new visualization image, ensuring the system\'s registry is up-to-date. The `entry` parameter will be a JSON string containing details like `filename`, `folder`, `analysis_file`, `communities_file`, `image`, `created_at`, `status`, `parent`, `modifications`, and `evaluation_status`.
-
-## Usage Example
-
-**Apply proposed solution to an INP file:**
+## Usage (VisionSolution calls it like this)
 ```claude
-call ApplyEdits(base_inp: "original/network.inp", modifications_toon: "clusters/PBL1__PBL5/solution_proposal.toon")
-```
+call ApplyEdits(modifications_toon: "clusters/{{current_cluster}}/solution_proposal.toon")

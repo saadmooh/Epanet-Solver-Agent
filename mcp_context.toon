@@ -1,33 +1,5 @@
-# MCP Context
-
-This TOON file serves as the central shared memory for the entire MCP system. All agents read from and write to this file to maintain a consistent understanding of the current analysis session's state, active problem groups, and paths to generated reports.
-
-## Structure
-`mcp_context{
-  status: string,
-  original_map: string,
-  current_before_map: string,
-  current_after_map: string,
-  active_group: string,
-  diagnostic_report_path: string,
-  solution_proposal_path: string,
-  evaluation_path: string,
-  last_evaluation: string,
-  network_final_path: string
-}`
-
-## Initial State Example
-```toon
-mcp_context{
-  status: initialized,
-  original_map: original/visualization.png,
-  current_before_map: original/visualization.png,
-  current_after_map: original/visualization.png,
-  active_group: none,
-  diagnostic_report_path: none,
-  solution_proposal_path: none,
-  evaluation_path: none,
-  last_evaluation: none,
-  network_final_path: none
-}
-```
+active_cluster: null
+current_phase: initial
+attempt_number: 0
+inp_path: C:\\Users\\j\\Desktop\\Final Final\\original\\InitialNetwok (1).inp
+original_map: C:\\Users\\j\\Desktop\\Final Final\\original\\visualization.png
