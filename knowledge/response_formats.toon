@@ -1,0 +1,26 @@
+# Response Formats Knowledge Base
+
+This TOON file defines standard response formats or templates for various types of agent outputs, ensuring consistency in communication and reporting. It can be used by agents to structure their outputs.
+
+## Structure
+`response_formats[N]{type,description,format_template}`
+
+## Example Entry
+```toon
+response_formats[1]{
+  type: diagnostic_summary,
+  description: Summary of problems found after diagnosis,
+  format_template: |
+    Diagnosis complete. Found {num_problems} problems grouped into {num_groups} clusters.
+    Active cluster: {active_group_id} - {active_group_summary}
+    Severity distribution: {severity_distribution}
+}
+
+response_formats[2]{
+  type: solution_proposal_summary,
+  description: Summary of a proposed solution,
+  format_template: |
+    Solution proposed for cluster {group_id}. Proposed {num_modifications} modifications:
+    {modification_list}
+}
+```

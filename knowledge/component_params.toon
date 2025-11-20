@@ -1,0 +1,31 @@
+# Component Parameters Knowledge Base
+
+This TOON file stores typical and optimal parameters for various water network components (pipes, pumps, valves, junctions, tanks, reservoirs). It can be used by the VisionSolution sub-agent to suggest appropriate values during solution generation.
+
+## Structure
+`component_params[N]{type,id_pattern,parameter,min_value,max_value,typical_value,units,notes}`
+
+## Example Entry
+```toon
+component_params[1]{
+  type: pipe,
+  id_pattern: PIPE-*,
+  parameter: diameter,
+  min_value: 100,
+  max_value: 1000,
+  typical_value: 250,
+  units: mm,
+  notes: Standard diameters for distribution pipes
+}
+
+component_params[2]{
+  type: valve,
+  id_pattern: VALVE-*,
+  parameter: status,
+  min_value: closed,
+  max_value: open,
+  typical_value: open,
+  units: none,
+  notes: Operational status of a valve
+}
+```

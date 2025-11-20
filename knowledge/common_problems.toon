@@ -1,0 +1,27 @@
+# Common Problems Knowledge Base
+
+This TOON file stores information about commonly encountered problems in water networks, their typical visual signatures, causes, and successful remediation strategies. This knowledge base is updated automatically by the VisionEvaluator sub-agent upon successful solution acceptance.
+
+## Structure
+`common_problems[N]{id,title,visual_signature,typical_causes,successful_fixes[M]{fix_type,component,attribute,value,success_rate}}`
+
+## Example Entry
+```toon
+common_problems[1]{
+  id: PBL1,
+  title: Low pressure east zone,
+  visual_signature: Large red area in eastern section of pressure map,
+  typical_causes: [
+    Insufficient pipe diameter,
+    Closed valve,
+    High demand in the area
+  ],
+  successful_fixes[1]{
+    fix_type: pipe_modification,
+    component: PIPE-101,
+    attribute: diameter,
+    value: 350,
+    success_rate: 0.94
+  }
+}
+```
